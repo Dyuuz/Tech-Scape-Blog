@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+set -e
 
 echo "=== Boot: validating environment ==="
 # Change DB_URL to DATABASE_URL if your settings use that
