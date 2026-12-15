@@ -27,123 +27,73 @@ import logging
 logger = logging.getLogger(__name__)
 
 # Create your views here.
+SHARED_SECTIONS_KEY = "home-shared-sections"
+SHARED_SECTIONS_TTL = 60 * 5  # 5 minutes; tune to taste
+
+
+def _seconds_until_midnight():
+    now = timezone.localtime()
+    midnight = (now + timedelta(days=1)).replace(
+        hour=0, minute=0, second=0, microsecond=0
+    )
+    return int((midnight - now).total_seconds())
+
+
+def _get_anonymous_picks(count=5):
+    """Same random picks for all anonymous visitors, rotating daily.
+
+    Only the IDs are cached; the blogs themselves are fetched fresh, so
+    deleted posts disappear and counters stay current.
+    """
+    key = f"today-picks-{timezone.localdate()}"
+    ids = cache.get(key)
+    if not ids:
+        all_ids = list(Blog.objects.values_list("id", flat=True))
+        ids = random.sample(all_ids, min(count, len(all_ids)))
+        cache.set(key, ids, timeout=_seconds_until_midnight())
+    return list(Blog.objects.filter(id__in=ids))
+
+
+def _get_shared_sections():
+    """Data that is identical for every visitor, cached briefly."""
+    data = cache.get(SHARED_SECTIONS_KEY)
+    if data is None:
+        data = {
+            "all_categ": list(Category.objects.all()),
+            "popular_cat": list(Blog.objects.order_by("-views_count")[:10]),
+            "post_likes": list(
+                Blog.objects.annotate(num_likes=Count("likes")).order_by("-num_likes")[:10]
+            ),
+            "blog_mod": list(Blog.objects.order_by("-time")[:8]),
+            "images_data_len": Blog.objects.count(),
+        }
+        cache.set(SHARED_SECTIONS_KEY, data, timeout=SHARED_SECTIONS_TTL)
+    return data
+
+
 def home(request):
-    # Cache key identifier as user username in homepage
-    current_user = request.user
+    user = request.user
+    context = {"current_user": user}
 
-    if current_user.is_authenticated:
-        all_user_likes = current_user.like_post.all()
-        all_user_likes = [int(blog.id) for blog in all_user_likes]
-
-        user_subscribed = subscribe_check(request)
-
-        all_user_bookmarks = current_user.bookmark_post.all()
-
-        # Today's pick post based on user's interaction
-        blog = get_blogs_based_on_user_likes(current_user)
-        all_blog_id = [int(myblog.id) for myblog in blog]
-
+    if user.is_authenticated:
+        blog = get_blogs_based_on_user_likes(user)
+        context.update(
+            blog=blog,
+            all_blog_id=[b.id for b in blog],
+            all_user_likes=list(user.like_post.values_list("id", flat=True)),
+            all_user_bookmarks=user.bookmark_post.all(),
+            user_subscribed=subscribe_check(request),
+        )
     else:
-        no_user_auth_key = f"Today-Picks-{current_user}"
-        blog = Blog.objects.all().order_by('?')[:5] # modified from 11
-        blog_data = cache.get(no_user_auth_key)
-        # blog = Blog.objects.select_related('likes', 'bookmarks').all().order_by('?')[:11]
+        context["blog"] = _get_anonymous_picks()
 
-        now = datetime.now()
-        end_of_day = datetime.combine(now.date(), datetime.max.time())
-        seconds_until_end_of_day = (end_of_day - now).seconds
+    shared = _get_shared_sections()
+    context.update(shared)
 
-        if not blog_data:
-            serialized_blog_data  = serializers.serialize('json', blog)
+    # Shuffle per request, in memory, with no extra query
+    context["images_data"] = random.sample(shared["all_categ"], len(shared["all_categ"]))
 
-            # Cache the image data list until the end of the day
-            cache.set(no_user_auth_key, serialized_blog_data, timeout=seconds_until_end_of_day)
-
-            # Custom function to deserialize serialized data
-            blog = deserial(serialized_blog_data)
-        else:
-            # Custom function to deserialize serialized data
-            cached_blog_cnts = deserial(blog_data)
-            cached_blog_ids = [blog.id for blog in cached_blog_cnts]
-
-            all_blogs = list(Blog.objects.all())
-
-            existing_cached_blogs = list(Blog.objects.filter(id__in=cached_blog_ids))
-            serialized_blog_data  = serializers.serialize('json', existing_cached_blogs)
-            cache.set(no_user_auth_key, serialized_blog_data)
-            blog = deserial(blog_data)
-
-            # # Check if all cached contents are a subset of all blog instances
-            # if set(cached_blog_cnts).issubset(set(all_blogs)):
-            #     for cached_blog in cached_blog_cnts:
-            #         db_blog = Blog.objects.get(id=cached_blog.id)
-            #         # print(db_blog.shares_count)
-            #         # print(cached_blog.shares_count)
-            #         if cached_blog.shares_count != db_blog.shares_count:
-            #             print(True)
-            #             # Update the cached blog if it doesn't match the database instance
-            #             cache.set(no_user_auth_key, serialized_blog_data)
-
-            #     blog = deserial(blog_data)
-            # else:
-            #     blog = deserial(blog_data)
-
-    # Category post instance
-    all_categ = Category.objects.all()
-
-    # Randomize database query results
-    images_data = list(Category.objects.all())
-    images_data_len = len(list(Blog.objects.all()))
-    random.shuffle(images_data)
-
-    # # To test for query outputs if cached or not
-    # # cache.clear()
-    # topics_cache_key = f"Hot--Topics--{current_user}"
-    # # Retrieves the value from the cache assigned with the custom key.
-    # images_data = cache.get(topics_cache_key)
-
-    # # If executes if images_data returns none
-    # if not images_data:
-    #     serialized_data  = serializers.serialize('json', all_categ_articles)
-
-    #     # Cache the image data list for 2 hours
-    #     cache.set(topics_cache_key, serialized_data , timeout = 7200)
-
-    #     # Custom function to deserialize serialized data
-    #     images_data = deserial(serialized_data)
-    #     random.shuffle(images_data)
-
-    # else:
-    #     # Condtion runs when cache is created
-    #     # Custom function to deserialize serialized data
-    #     images_data = deserial(images_data)
-    #     random.shuffle(images_data)
-
-    # Popular post blog instance
-    popular_cat = Blog.objects.all().order_by('-views_count')[:10]
-
-    # Most liked post blog instance
-    post_likes = Blog.objects.all().annotate(num_likes=Count('likes')).order_by('-num_likes')[:10]
-
-    # Recent post blog instance
-    blog_mod = Blog.objects.all().order_by('-time')[:8]
-    for mod in blog_mod:
-        target_date_str = f"{mod.time}"
-        target = target_date_str.split('+')[0]
-
-        # Convert the string to a datetime object using strptime
-        target_date = datetime.strptime(target, '%Y-%m-%d %H:%M:%S.%f')
-        current_date = datetime.now()
-
-        time_difference = current_date - target_date
-
-        # Get the total hours difference (total_seconds() / 3600)
-        hours_difference = time_difference.total_seconds() / 60
-        time_diff = hours_difference
-        mod.time = f"{time_diff:.0f}"
-        mod.time = int(mod.time)
-
-    return render(request, 'index.html', locals())
+    return render(request, "index.html", context)
 
 # Query recently uploaded record from DB
 def recentposts(request):

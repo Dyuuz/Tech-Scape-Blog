@@ -106,7 +106,7 @@ def send_verification_email(username, verify_account_link, cs_url):
             </div>
             <div class="email-footer1">
                 <p>Need help? <a href="{cs_url}">Visit our support center</a></p>
-                <p>&copy; 2025 TechScape. All rights reserved.</p>
+                <p>&copy; 2026 TechScape. All rights reserved.</p>
             </div>
         </div>
     </body>
@@ -238,7 +238,7 @@ def verified_user_feedback(username, url, cs_url):
             </div>
             <div class="email-footer">
                 <p>Need help? <a href="{cs_url}">Visit our support center</a></p>
-                <p>&copy; 2025 TechScape. All rights reserved.</p>
+                <p>&copy; 2026 TechScape. All rights reserved.</p>
             </div>
         </div>
     </body>
@@ -268,7 +268,7 @@ def send_password_reset_email(username, reset_link, cs_url):
             <a class="reset-button" href="{reset_link}">Reset Password</a>
             <p>If you didn't request this, please ignore this email.</p>
             <p>Need help? <a href="{cs_url}">Visit our support center</a></p>
-            <div class="footer">© 2025 TechScape. All rights reserved.</div>
+            <div class="footer">© 2026 TechScape. All rights reserved.</div>
         </div>
     </body>
     </html>
@@ -296,7 +296,7 @@ def send_password_reset_success_mail(username, password, cs_url):
             <a class="reset-button">{password}</a>
             <p>If you didn't request this change, please contact support immediately.</p>
             <p>Need help? <a href="{cs_url}">Visit our support center</a></p>
-            <div class="footer">© 2025 TechScape. All rights reserved.</div>
+            <div class="footer">© 2026 TechScape. All rights reserved.</div>
         </div>
     </body>
     </html>
@@ -322,7 +322,7 @@ def send_login_email(username, reset_link):
             <p>Click the button below to proceed:</p>
             <a class="reset-button" href="{reset_link}">Reset Password</a>
             <p>If you didn't request this, please ignore this email.</p>
-            <div class="footer">© 2025 TechScape</div>
+            <div class="footer">© 2026 TechScape</div>
         </div>
     </body>
     </html>
@@ -348,7 +348,7 @@ def send_subcribe_email(username, reset_link):
             <p>Click the button below to proceed:</p>
             <a class="reset-button" href="{reset_link}">Reset Password</a>
             <p>If you didn't request this, please ignore this email.</p>
-            <div class="footer">© 2025 TechScape</div>
+            <div class="footer">© 2026 TechScape</div>
         </div>
     </body>
     </html>
@@ -374,7 +374,7 @@ def send_unsubscribe_email(username, reset_link):
             <p>Click the button below to proceed:</p>
             <a class="reset-button" href="{reset_link}">Reset Password</a>
             <p>If you didn't request this, please ignore this email.</p>
-            <div class="footer">© 2025 TechScape</div>
+            <div class="footer">© 2026 TechScape</div>
         </div>
     </body>
     </html>
